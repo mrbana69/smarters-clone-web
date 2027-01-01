@@ -328,6 +328,13 @@ async function loadM3u() {
   m3u = items;
 }
 
+function exitApp() {
+  stop();
+  try { window.close(); } catch (e) {}
+  try { if (typeof Hisense_ExitApp === 'function') Hisense_ExitApp(); } catch (e) {}
+  try { history.back(); } catch (e) {}
+}
+
 function home() {
   stop();
   const full = !account.m3u;
@@ -338,7 +345,8 @@ function home() {
       btn('Preferiti', () => screen('Preferiti', home, grid(favs))),
       btn('Cambia playlist', userList),
       btn('Aggiorna', () => syncWithLog([account], () => use(account))),
-      btn('Impostazioni', settings)),
+      btn('Impostazioni', settings),
+      btn('Esci', exitApp)),
     h('p', {textContent: account.name + (account.expires ? ' · scade il ' + new Date(account.expires * 1000).toLocaleDateString('it-IT') : '')}));
 }
 
@@ -543,7 +551,6 @@ async function play(items, i, mini) {
   if (hls) { hls.destroy(); hls = null; }
   $('player').className = mini ? 'mini' : 'on';
   if (!mini) document.activeElement.blur();
-  osd(item.name);
   const playUrl = item.url.startsWith('http://') ? proxy(item.url) : item.url;
   osd(item.name + (playUrl.includes('workers.dev') ? ' [PROXY]' : ' [DIRETTO]'));
   if (/\.m3u8/i.test(item.url) && !video.canPlayType('application/vnd.apple.mpegurl') && window.Hls && Hls.isSupported()) {
@@ -552,11 +559,20 @@ async function play(items, i, mini) {
       lowLatencyMode: false,
       maxBufferLength: 10,
       maxMaxBufferLength: 20,
-      liveSyncDurationCount: 2,
-      fragLoadingMaxRetry: 4,
-      manifestLoadingMaxRetry: 4
+      maxBufferHole: 2.5,
+      nudgeOffset: 0.2,
+      nudgeMaxRetry: 10,
+      liveSyncDurationCount: 3,
+      fragLoadingMaxRetry: 6,
+      manifestLoadingMaxRetry: 6
     });
-    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) osd('Canale non riproducibile: ' + d.details); });
+    hls.on(Hls.Events.ERROR, (e, d) => {
+      if (d.fatal) {
+        if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+        else if (d.type === Hls.ErrorTypes.NETWORK_ERROR) hls.startLoad();
+        else osd('Canale non riproducibile: ' + d.details);
+      }
+    });
     hls.loadSource(playUrl);
     hls.attachMedia(video);
   } else video.src = playUrl;
