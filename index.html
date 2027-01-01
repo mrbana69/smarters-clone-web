@@ -154,7 +154,8 @@ function userList() {
   screen('Le tue playlist', account && account.name ? home : null, h('div', {className: 'form'},
     ...users.map(u => btn((u.m3u ? '' : '') + u.name, () => use({...u}))),
     btn('Carica lista M3U', () => addUser(false)),
-    btn('Accedi con Xtream Codes', () => addUser(true))));
+    btn('Accedi con Xtream Codes', () => addUser(true)),
+    btn('Collega da telefono (QR)', pairTv)));
 }
 
 function addUser(isXtream) {
@@ -198,7 +199,7 @@ function home() {
     h('div', {className: 'bar'},
       btn('Preferiti', () => screen('Preferiti', home, grid(favs))),
       btn('Cambia playlist', userList),
-      btn('Aggiorna', () => use(account)),
+      btn('Aggiorna', () => syncWithLog([account], () => use(account))),
       btn('Impostazioni', settings)),
     h('p', {textContent: account.name + (account.expires ? ' · scade il ' + new Date(account.expires * 1000).toLocaleDateString('it-IT') : '')}));
 }
@@ -406,6 +407,7 @@ async function play(items, i, mini) {
   if (!mini) document.activeElement.blur();
   osd(item.name);
   const playUrl = item.url.startsWith('http://') ? proxy(item.url) : item.url;
+  osd(item.name + (playUrl.includes('/api/proxy') ? ' [PROXY]' : ' [DIRETTO]'));
   if (/\.m3u8/i.test(item.url) && !video.canPlayType('application/vnd.apple.mpegurl') && window.Hls && Hls.isSupported()) {
     hls = new Hls();
     hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) osd('Canale non riproducibile: ' + d.details); });
@@ -493,7 +495,146 @@ $('v').addEventListener('loadstart', () => {
   clearTimeout(chTimer);
   chTimer = setTimeout(() => chnum.textContent = '', 3000);
 });
-use(account && account.name ? account : {...FREE});
+
+const PAIR_API = (location.protocol === 'https:' && location.hostname.includes('vercel.app'))
+  ? '/api/pair'
+  : 'https://smarters-clone-web.vercel.app/api/pair';
+
+async function syncWithLog(targetUsers, onDone) {
+  const logBox = h('pre', {
+    style: 'background:#000;color:#39ff6a;border:3px solid var(--line);padding:1.5vh 1.5vw;font:1.3vw JetBrains Mono,monospace;overflow:auto;flex:1;white-space:pre-wrap;min-height:40vh'
+  });
+  const addLog = msg => {
+    const t = new Date().toLocaleTimeString('it-IT');
+    logBox.textContent += `[${t}] ${msg}\n`;
+    logBox.scrollTop = logBox.scrollHeight;
+  };
+  screen('Aggiornamento liste…', onDone || home, logBox, btn('Continua', onDone || home));
+
+  for (const u of targetUsers) {
+    addLog(`→ Contatto provider: ${u.name} (${u.m3u ? 'M3U' : 'Xtream'})...`);
+    try {
+      if (u.m3u) {
+        const res = await (u.free ? fetch(u.m3u) : fetch(proxy(u.m3u)));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const text = await res.text();
+        const count = (text.match(/#EXTINF/g) || []).length;
+        addLog(`  ✔ OK: ${count} canali trovati nella lista M3U`);
+      } else {
+        const url = u.server + '/player_api.php?' + new URLSearchParams({username: u.user, password: u.pass});
+        const r = await fetch(proxy(url));
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const info = await r.json();
+        if (!info.user_info?.auth) throw new Error('Credenziali non valide');
+        u.expires = +info.user_info.exp_date || 0;
+        const chUrl = u.server + '/player_api.php?' + new URLSearchParams({username: u.user, password: u.pass, action: 'get_live_streams'});
+        const rc = await fetch(proxy(chUrl)).catch(() => null);
+        const list = rc && rc.ok ? await rc.json().catch(() => []) : [];
+        addLog(`  ✔ Auth OK (scade: ${u.expires ? new Date(u.expires * 1000).toLocaleDateString('it-IT') : 'n/d'}) · ${Array.isArray(list) ? list.length : '?'} canali live`);
+      }
+      if (!users.some(x => x.name === u.name)) users.push(u);
+    } catch (e) {
+      addLog(`  ✖ ERRORE su ${u.name}: ${e.message}`);
+    }
+  }
+  write('users', users);
+  addLog('=== Sincronizzazione completata ===');
+}
+
+function pairTv() {
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const pairUrl = 'https://smarters-clone-web.vercel.app/?pair=' + code;
+  const qrImg = h('img', {
+    src: 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&data=' + encodeURIComponent(pairUrl),
+    style: 'background:#fff;padding:10px;border:4px solid var(--yellow);width:260px;height:260px'
+  });
+  const status = h('p', {textContent: 'Inquadra il QR col telefono, aggiungi i profili e premi Salva. Poi clicca Aggiorna qui sotto.'});
+  const check = async () => {
+    status.textContent = 'Controllo profili inviati dal telefono…';
+    try {
+      const r = await fetch(PAIR_API + '?code=' + code);
+      if (!r.ok) throw new Error('Nessun profilo salvato ancora per il codice ' + code);
+      const data = await r.json();
+      if (!data.profiles?.length) throw new Error('La lista inviata dal telefono è vuota.');
+      await syncWithLog(data.profiles, () => {
+        account = data.profiles[0];
+        write('account', account);
+        use(account);
+      });
+    } catch (e) {
+      status.textContent = e.message;
+    }
+  };
+  screen('Collega da telefono', userList,
+    h('div', {className: 'form', style: 'text-align:center;justify-items:center'},
+      qrImg,
+      h('b', {style: 'font-size:3vw;color:var(--yellow)', textContent: 'CODICE: ' + code}),
+      status,
+      btn('Aggiorna / Scarica profili dalla TV', check)));
+}
+
+function mobilePairView(code) {
+  const draft = [];
+  const listBox = h('div', {style: 'font-size:1.1rem;color:var(--yellow)'});
+  const status = h('p', {textContent: ''});
+  const nameIn = h('input', {placeholder: 'Nome profilo (es. Casa)'});
+  const userIn = h('input', {placeholder: 'Utente Xtream'});
+  const passIn = h('input', {placeholder: 'Password Xtream', type: 'password'});
+  const srvIn = h('input', {placeholder: 'Server (http://host:porta)'});
+  const m3uIn = h('input', {placeholder: 'Oppure URL M3U'});
+
+  const redraw = () => {
+    listBox.textContent = draft.length
+      ? 'Profili pronti: ' + draft.map(x => x.name).join(', ')
+      : 'Nessun profilo aggiunto ancora.';
+  };
+  redraw();
+
+  const addDraft = () => {
+    const name = nameIn.value.trim();
+    if (!name) return (status.textContent = 'Inserisci almeno un nome profilo.');
+    if (m3uIn.value.trim()) {
+      draft.push({name, m3u: m3uIn.value.trim()});
+    } else if (userIn.value.trim() && passIn.value.trim() && srvIn.value.trim()) {
+      draft.push({name, user: userIn.value.trim(), pass: passIn.value.trim(), server: srvIn.value.trim().replace(/\/+$/, '')});
+    } else {
+      return (status.textContent = 'Compila i dati Xtream oppure URL M3U.');
+    }
+    nameIn.value = userIn.value = passIn.value = srvIn.value = m3uIn.value = '';
+    status.textContent = 'Aggiunto! Puoi inserirne un altro o premere Salva sulla TV.';
+    redraw();
+  };
+
+  const sendToTv = async () => {
+    if (!draft.length) return (status.textContent = 'Aggiungi prima almeno un profilo.');
+    status.textContent = 'Invio alla TV…';
+    try {
+      const r = await fetch(PAIR_API, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({code, profiles: draft})
+      });
+      if (!r.ok) throw new Error('Errore server HTTP ' + r.status);
+      status.textContent = '✔ Salvato! Ora premi "Aggiorna / Scarica profili" sulla TV.';
+    } catch (e) {
+      status.textContent = '✖ Errore: ' + e.message;
+    }
+  };
+
+  document.body.style.fontSize = '16px';
+  document.body.style.overflow = 'auto';
+  screen('Invia profili · TV ' + code, null,
+    h('div', {className: 'form', style: 'width:92vw;max-width:480px;margin:2vh auto'},
+      listBox, nameIn, userIn, passIn, srvIn, m3uIn,
+      btn('+ Aggiungi profilo alla coda', addDraft),
+      btn('💾 Salva sulla TV', sendToTv),
+      status));
+}
+
+const pairCode = new URLSearchParams(location.search).get('pair');
+if (pairCode) mobilePairView(pairCode);
+else use(account && account.name ? account : {...FREE});
+
 </script>
 </body>
 </html>
