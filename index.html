@@ -247,7 +247,7 @@ const btn = (text, onclick, cls) => h('button', {textContent: text, onclick, cla
 let account = read('account'), favs = read('favs', []), resume = read('resume', {});
 let m3u = null, back = null, playlist = [], pos = 0, hls = null, shakaPlayer = null, timer, lastFocus;
 
-const proxy = url => (url && url.startsWith('http://') && location.protocol === 'https:' && location.hostname.includes('vercel.app'))
+const proxy = url => (url && (url.startsWith('http://') || url.includes('crane73.xyz')) && location.protocol === 'https:' && location.hostname.includes('vercel.app'))
   ? 'https://iptv-poxy.diocane.workers.dev/?url=' + encodeURIComponent(url)
   : url;
 async function get(url) {
@@ -553,7 +553,7 @@ async function play(items, i, mini) {
   if (shakaPlayer) { try { await shakaPlayer.destroy(); } catch (e) {} shakaPlayer = null; }
   $('player').className = mini ? 'mini' : 'on';
   if (!mini) document.activeElement.blur();
-  const playUrl = item.url.startsWith('http://') ? proxy(item.url) : item.url;
+  const playUrl = (item.url.startsWith('http://') || item.url.includes('crane73.xyz')) ? proxy(item.url) : item.url;
   osd(item.name + (playUrl.includes('workers.dev') ? ' [PROXY]' : ' [DIRETTO]'));
   if (/\.isml/i.test(item.url) && window.shaka && shaka.Player.isBrowserSupported()) {
     shaka.polyfill.installAll();
