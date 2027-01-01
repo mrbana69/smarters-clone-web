@@ -9,18 +9,39 @@ export default async function handler(req, res) {
 
   try {
     const headers = {
-      'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+      'User-Agent': 'IPTVSmartersPlayer',
+      'Accept': '*/*'
     };
     if (req.headers.range) headers.Range = req.headers.range;
 
-    const upstream = await fetch(target, { headers, redirect: 'follow' });
-    const finalUrl = upstream.url || target;
+    let currentUrl = target;
+    let upstream;
+
+    // Segue manualmente fino a 5 redirect 301/302/307/308
+    for (let i = 0; i < 5; i++) {
+      upstream = await fetch(currentUrl, { headers, redirect: 'manual' });
+      const loc = upstream.headers.get('location');
+      if (upstream.status >= 300 && upstream.status < 400 && loc) {
+        currentUrl = new URL(loc, currentUrl).href;
+        continue;
+      }
+      break;
+    }
+
     const contentType = upstream.headers.get('content-type') || '';
 
-    // Se è un manifest HLS (.m3u8), riscrivi ogni riga dei chunk .ts per farli passare da /api/proxy
-    if (finalUrl.includes('.m3u8') || target.includes('.m3u8') || contentType.includes('mpegurl')) {
+    if (!upstream.ok) {
+      return res.status(upstream.status).send(`Errore upstream HTTP ${upstream.status} su ${currentUrl}`);
+    }
+
+    // Se è un manifest HLS (.m3u8), riscrivi ogni riga dei chunk .ts
+    if (currentUrl.includes('.m3u8') || target.includes('.m3u8') || contentType.includes('mpegurl')) {
       const text = await upstream.text();
-      const base = new URL(finalUrl);
+      if (!text.trim()) {
+        return res.status(502).send(`Manifest vuoto (0 byte) ricevuto da ${currentUrl}`);
+      }
+
+      const base = new URL(currentUrl);
       const rewritten = text
         .split(/\r?\n/)
         .map(line => {
