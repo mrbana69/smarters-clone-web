@@ -247,7 +247,7 @@ let account = read('account'), favs = read('favs', []), resume = read('resume', 
 let m3u = null, back = null, playlist = [], pos = 0, hls = null, timer, lastFocus;
 
 const proxy = url => (location.protocol === 'https:' && location.hostname.includes('vercel.app'))
-  ? '/api/proxy?url=' + encodeURIComponent(url)
+  ? 'https://iptv-proxy.diocane.workers.dev/?url=' + encodeURIComponent(url)
   : url;
 async function get(url) {
   const r = await fetch(proxy(url));
@@ -545,7 +545,7 @@ async function play(items, i, mini) {
   if (!mini) document.activeElement.blur();
   osd(item.name);
   const playUrl = item.url.startsWith('http://') ? proxy(item.url) : item.url;
-  osd(item.name + (playUrl.includes('/api/proxy') ? ' [PROXY]' : ' [DIRETTO]'));
+  osd(item.name + (playUrl.includes('workers.dev') ? ' [PROXY]' : ' [DIRETTO]'));
   if (/\.m3u8/i.test(item.url) && !video.canPlayType('application/vnd.apple.mpegurl') && window.Hls && Hls.isSupported()) {
     hls = new Hls({
       enableWorker: false,
