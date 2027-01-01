@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="it">
 <head>
+<meta name="referrer" content="no-referrer">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TV Player</title>
@@ -409,7 +410,15 @@ async function play(items, i, mini) {
   const playUrl = item.url.startsWith('http://') ? proxy(item.url) : item.url;
   osd(item.name + (playUrl.includes('/api/proxy') ? ' [PROXY]' : ' [DIRETTO]'));
   if (/\.m3u8/i.test(item.url) && !video.canPlayType('application/vnd.apple.mpegurl') && window.Hls && Hls.isSupported()) {
-    hls = new Hls();
+    hls = new Hls({
+      enableWorker: false,
+      lowLatencyMode: false,
+      maxBufferLength: 10,
+      maxMaxBufferLength: 20,
+      liveSyncDurationCount: 2,
+      fragLoadingMaxRetry: 4,
+      manifestLoadingMaxRetry: 4
+    });
     hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) osd('Canale non riproducibile: ' + d.details); });
     hls.loadSource(playUrl);
     hls.attachMedia(video);
