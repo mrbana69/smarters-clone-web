@@ -1,58 +1,46 @@
 export default async function handler(req, res) {
+  const target = req.query.url;
+  if (!target) {
+    return res.status(400).send('Missing ?url=');
+  }
+
   res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
   if (req.method === 'OPTIONS') return res.status(204).end();
 
-  const target = req.query.url;
-  if (!target) return res.status(400).send('URL mancante');
-
   try {
-    const headers = {
-      'User-Agent': 'IPTVSmartersPlayer',
-      'Accept': '*/*'
-    };
-    if (req.headers.range) headers.Range = req.headers.range;
-
     let currentUrl = target;
-    let upstream;
+    let upstream = null;
 
-    // Segue manualmente fino a 5 redirect 301/302/307/308
+    // Segue i redirect 302 mantenendo User-Agent VLC
     for (let i = 0; i < 5; i++) {
-      upstream = await fetch(currentUrl, { headers, redirect: 'manual' });
-      const loc = upstream.headers.get('location');
-      if (upstream.status >= 300 && upstream.status < 400 && loc) {
-        currentUrl = new URL(loc, currentUrl).href;
+      upstream = await fetch(currentUrl, {
+        headers: { 'User-Agent': 'VLC/3.0.18', 'Accept': '*/*' },
+        redirect: 'manual',
+      });
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const loc = upstream.headers.get('location');
+        if (!loc) break;
+        currentUrl = new URL(loc, currentUrl).toString();
         continue;
       }
       break;
     }
 
-    const contentType = upstream.headers.get('content-type') || '';
+    const ct = upstream.headers.get('content-type') || '';
+    const isM3u8 = /mpegurl/i.test(ct) || /\.m3u8(\?|$)/i.test(currentUrl);
 
-    if (!upstream.ok) {
-      return res.status(upstream.status).send(`Errore upstream HTTP ${upstream.status} su ${currentUrl}`);
-    }
-
-    // Se è un manifest HLS (.m3u8), riscrivi ogni riga dei chunk .ts
-    if (currentUrl.includes('.m3u8') || target.includes('.m3u8') || contentType.includes('mpegurl')) {
+    if (upstream.ok && isM3u8) {
       const text = await upstream.text();
-      if (!text.trim()) {
-        return res.status(502).send(`Manifest vuoto (0 byte) ricevuto da ${currentUrl}`);
-      }
-
-      const base = new URL(currentUrl);
+      const wrap = (u) => `/api/proxy?url=${encodeURIComponent(new URL(u, currentUrl).toString())}`;
       const rewritten = text
-        .split(/\r?\n/)
-        .map(line => {
-          const trimmed = line.trim();
-          if (!trimmed || trimmed.startsWith('#')) return line;
-          try {
-            const absUrl = new URL(trimmed, base).href;
-            return `/api/proxy?url=${encodeURIComponent(absUrl)}`;
-          } catch {
-            return line;
-          }
+        .split('\n')
+        .map((line) => {
+          const t = line.trim();
+          if (!t) return line;
+          if (t.startsWith('#')) return line.replace(/URI="([^"]+)"/g, (_, uri) => `URI="${wrap(uri)}"`);
+          return wrap(t);
         })
         .join('\n');
 
@@ -60,19 +48,10 @@ export default async function handler(req, res) {
       return res.status(200).send(rewritten);
     }
 
-    // Altrimenti inoltra lo stream binario (segmenti .ts, API Xtream, MP4)
-    if (contentType) res.setHeader('Content-Type', contentType);
-    if (upstream.headers.get('content-range')) {
-      res.setHeader('Content-Range', upstream.headers.get('content-range'));
-    }
-    if (upstream.headers.get('content-length')) {
-      res.setHeader('Content-Length', upstream.headers.get('content-length'));
-    }
-
-    res.status(upstream.status);
-    const buffer = Buffer.from(await upstream.arrayBuffer());
-    return res.send(buffer);
-  } catch (err) {
-    return res.status(502).send('Errore proxy: ' + err.message);
+    res.setHeader('Content-Type', ct || 'application/octet-stream');
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    return res.status(upstream.status).send(buf);
+  } catch (e) {
+    return res.status(502).send(e.message);
   }
 }
