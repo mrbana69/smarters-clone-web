@@ -246,8 +246,8 @@ const btn = (text, onclick, cls) => h('button', {textContent: text, onclick, cla
 let account = read('account'), favs = read('favs', []), resume = read('resume', {});
 let m3u = null, back = null, playlist = [], pos = 0, hls = null, timer, lastFocus;
 
-const proxy = url => (location.protocol === 'https:' && location.hostname.includes('vercel.app'))
-  ? 'https://iptv-proxy.diocane.workers.dev/?url=' + encodeURIComponent(url)
+const proxy = url => (url && url.startsWith('http://') && location.protocol === 'https:' && location.hostname.includes('vercel.app'))
+  ? 'https://iptv-poxy.diocane.workers.dev/?url=' + encodeURIComponent(url)
   : url;
 async function get(url) {
   const r = await fetch(proxy(url));
