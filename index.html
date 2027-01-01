@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Player</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--frame:#d95534;--bg:#1436a6;--cell:#1f48c4;--head:#0e2575;--line:#5e87ff;--yellow:#ffe600;--dim:#c7d8ff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--frame);color:#fff;font:600 1.35vw/1.2 'Barlow Condensed',system-ui,sans-serif;height:100vh;overflow:hidden;padding:1.2vh 1.8vw 1.8vh;letter-spacing:.02em}
+button,input{font:inherit;color:#fff;background:var(--cell);border:2px solid var(--line);padding:.9vh 1.1vw}
+:focus{outline:none;background:var(--yellow)!important;color:#0a1220!important;border-color:#fff!important}
+input::placeholder{color:var(--dim)}
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;align-items:center;gap:1.2vw;height:6.5vh;flex:none;background:var(--head);border:3px solid var(--line);padding:0 1.2vw;margin-bottom:1.2vh}
+header b{font-size:2.1vw;text-transform:uppercase;color:var(--yellow);margin-right:auto}
+header b::before{content:'TV';background:var(--yellow);color:var(--head);padding:0 .5vw;margin-right:.6vw;font-size:1.5vw}
+#clock{font:700 1.4vw 'JetBrains Mono',monospace}
+header button{padding:.4vh 1vw;font-size:1.1vw;background:var(--frame);border-color:#fff}
+.form{width:44vw;margin:6vh auto;background:var(--bg);border:4px solid var(--line);padding:3vh 2.5vw;display:grid;gap:1.6vh}
+.tiles{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:1.5vw;flex:1;margin:1vh 0 1.5vh}
+.tiles button{display:flex;align-items:flex-end;padding:2.5vw;font-size:4.2vw;font-weight:700;text-transform:uppercase;border:4px solid #fff;background:var(--bg)}
+.tiles button:nth-child(2){background:var(--head)}
+.tiles button:nth-child(3){background:#1d5c52}
+.bar{display:flex;gap:1vw;margin-bottom:1vh}
+.bar button{flex:1;padding:1.6vh;text-transform:uppercase;background:var(--head)}
+.live{display:flex;flex-direction:column;gap:1.2vh;flex:1;min-height:0}
+.live-top{display:grid;grid-template-columns:36vw 1fr;gap:1.2vw;height:36vh;flex:none}
+.preview{background:#000;border:4px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--dim);text-align:center}
+.panel{background:var(--bg);border:4px solid var(--line);padding:1.8vh 1.8vw;display:flex;flex-direction:column;overflow:hidden}
+#chName{color:var(--yellow);font-size:1.8vw;text-transform:uppercase;border-bottom:2px solid var(--line);padding-bottom:.8vh}
+#chName i{float:right;background:#d92626;color:#fff;font:700 1.1vw 'Barlow Condensed';padding:0 .6vw}
+#title{font-size:2.6vw;margin:.8vh 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#info{flex:1;color:var(--dim);overflow:hidden}
+.progress{display:flex;align-items:center;gap:1vw;font:700 1.05vw 'JetBrains Mono',monospace}
+.progress>div{flex:1;height:1.4vh;background:#0b1c5c;border:2px solid var(--line)}
+#fill{height:100%;width:0;background:var(--yellow)}
+.guide{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--bg);border:4px solid var(--line)}
+.guide-head{display:grid;grid-template-columns:16vw 18vw 1fr;background:var(--head);border-bottom:3px solid var(--line);color:var(--yellow);align-items:center}
+.guide-head input{font-size:1.1vw;padding:.4vh .6vw}
+.guide-head span{padding:0 .8vw;text-transform:uppercase}
+.times{display:grid;grid-template-columns:repeat(4,1fr);font:700 1.1vw 'JetBrains Mono',monospace}
+.guide-body{display:grid;grid-template-columns:16vw 1fr;flex:1;min-height:0}
+.cats,.channels{overflow:auto;scrollbar-width:none}
+.cats{background:var(--head);border-right:3px solid var(--line)}
+.cats button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch-row{display:grid;grid-template-columns:4.5vw 13.5vw 1fr;width:100%;height:6.2vh;border:0;border-bottom:2px solid var(--head);padding:0;text-align:left}
+.ch-row>span{display:flex;align-items:center;gap:.6vw;min-width:0;overflow:hidden;white-space:nowrap;padding:0 .6vw;border-right:2px solid var(--line)}
+.ch-row .num{justify-content:center;background:var(--head);color:var(--yellow);font:700 1.4vw 'JetBrains Mono',monospace}
+.ch-row img{width:2.6vw;height:2vw;object-fit:contain;background:#fff;flex:none}
+.ch-row .epg{padding:0;gap:0}
+.epg em{font-style:normal;height:100%;display:flex;flex-direction:column;justify-content:center;padding:0 .6vw;border-right:2px solid var(--line);overflow:hidden;color:var(--dim)}
+.ch-row:focus span,.ch-row:focus em{background:var(--yellow);color:#0a1220}
+.cols{display:grid;grid-template-columns:18vw 1fr;gap:1.2vw;flex:1;min-height:0}
+.cols>div{overflow:auto;scrollbar-width:none;background:var(--bg);border:4px solid var(--line)}
+.list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none}
+.list input{width:100%;background:var(--head)}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:1.2vw 1vw;padding:1.2vw;align-content:start;overflow:auto;min-height:0}
+.item{border:3px solid var(--line);background:var(--head);padding:.5vw;text-align:left;overflow:hidden;min-width:0;align-self:start}
+.item img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;background:#000}
+.detail{display:grid;grid-template-columns:22vw 1fr;gap:2.5vw;background:var(--bg);border:4px solid var(--line);padding:2vw;flex:1;min-height:0;overflow:auto}
+.detail img{width:100%}
+.detail p{margin:1.5vh 0;line-height:1.4}
+#player{position:fixed;inset:0;background:#000;display:none;z-index:10}
+#player.on{display:block}
+#player.mini{display:block;inset:auto;top:var(--t);left:var(--l);width:var(--w);height:var(--h)}
+#player.mini #osd{display:none}
+video{width:100%;height:100%;object-fit:contain}
+#osd{position:absolute;left:0;right:0;bottom:0;background:var(--head);border-top:4px solid var(--yellow);padding:2.5vh 3vw;font-size:2vw;white-space:pre-line}
+#osd:empty{display:none}
+</style>
+<link id="retro-font" href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style id="retro">
+body,#title,#clock,#chName i,.times,.ch-row .num,.progress{font-family:VT323,'Courier New',monospace}
+body{font-size:1.65vw;letter-spacing:0;text-shadow:.12vw .12vw 0 #000a;padding-bottom:6vh;background:linear-gradient(#e8683f,#b5361c)}
+header,.panel,.preview,.guide,.cols>div,.detail,.form,.item,.tiles button,.bar button,.form button{border-width:.3vw;border-style:outset;border-color:#9fb8ff}
+.panel,.detail,.form,.cols>div{background:linear-gradient(#2a55d6,#0f2480)}
+.ch-row{background:linear-gradient(#3a63dc,#1a36a0);border-bottom:.25vw solid #081552}
+.ch-row>span,.epg em{border-right:.25vw groove #7f9bff}
+:focus{text-shadow:none}
+#title{font-size:3.2vw}
+#app{height:100%}
+#ticker{position:fixed;left:1.8vw;right:1.8vw;bottom:.8vh;height:4.4vh;overflow:hidden;white-space:nowrap;background:#000;color:#ffe600;border:.2vw inset #9fb8ff}
+#ticker span{display:inline-block;padding-left:100%;animation:scroll 30s linear infinite}
+@keyframes scroll{to{transform:translateX(-100%)}}
+#crt{position:fixed;inset:0;pointer-events:none;z-index:30;background:repeating-linear-gradient(transparent 0 2px,#0003 2px 4px);box-shadow:inset 0 0 9vw #000b}
+#zap{position:absolute;inset:0;opacity:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.8'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+#zap.on{animation:zap .45s steps(6)}
+@keyframes zap{0%{opacity:1;background-position:0 0}99%{opacity:.8;background-position:170px 230px}}
+#chnum{position:absolute;top:4vh;right:3vw;color:#39ff6a;font:6vw VT323,monospace;text-shadow:.2vw .2vw 0 #000}
+#player.mini #chnum{font-size:3vw;top:1vh;right:1vw}
+@media (prefers-reduced-motion:reduce){#ticker span,#zap.on{animation:none}}
+</style>
+<style>#player{z-index:31}#zap{display:none}</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="player"><video id="v" autoplay></video><div id="osd"></div></div>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const h = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const btn = (text, onclick, cls) => h('button', {textContent: text, onclick, className: cls || ''});
+
+let account = read('account'), favs = read('favs', []), resume = read('resume', {});
+let m3u = null, back = null, playlist = [], pos = 0, hls = null, timer, lastFocus;
+
+const proxy = url => '/api/proxy?url=' + encodeURIComponent(url);
+async function get(url) {
+  const r = await fetch(proxy(url));
+  if (!r.ok) throw new Error(await r.text());
+  return r.text();
+}
+const xt = async (action, extra) => JSON.parse(await get(account.server + '/player_api.php?' +
+  new URLSearchParams({username: account.user, password: account.pass, ...(action && {action}), ...extra})));
+const streamUrl = (type, id, ext) => [account.server, type, encodeURIComponent(account.user), encodeURIComponent(account.pass), id + '.' + ext].join('/');
+
+const now = () => new Date().toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
+setInterval(() => { if ($('clock')) $('clock').textContent = now(); }, 10000);
+function screen(title, onBack, ...content) {
+  back = onBack;
+  $('app').replaceChildren(h('header', {}, h('b', {textContent: title}), h('span', {id: 'clock', textContent: now()}), ...(onBack ? [btn('← Indietro', onBack)] : [])), ...content);
+  const first = $('app').querySelector('.tiles button, .cats button, input, .item, button');
+  if (first) first.focus();
+}
+const fail = (e, onBack) => screen('Errore', onBack, h('p', {textContent: e.message}));
+
+const FREE = {name: 'Free-TV', m3u: 'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8', free: true};
+let users = read('users', [FREE]);
+
+async function use(user) {
+  account = user; m3u = null;
+  screen('Caricamento…', null);
+  try {
+    if (user.m3u) await loadM3u();
+    else {
+      const info = await xt();
+      if (!info.user_info?.auth) throw new Error('Credenziali non valide');
+      user.expires = +info.user_info.exp_date || 0;
+    }
+    if (!users.some(u => u.name === user.name)) users.push(user);
+    write('users', users); write('account', user);
+    home();
+  } catch (e) { fail(e, userList); }
+}
+
+function userList() {
+  stop();
+  screen('Le tue playlist', account && account.name ? home : null, h('div', {className: 'form'},
+    ...users.map(u => btn((u.m3u ? '' : '') + u.name, () => use({...u}))),
+    btn('Carica lista M3U', () => addUser(false)),
+    btn('Accedi con Xtream Codes', () => addUser(true))));
+}
+
+function addUser(isXtream) {
+  const fields = (isXtream ? ['Nome profilo', 'Utente', 'Password', 'Server (http://host:porta)'] : ['Nome playlist', 'URL M3U'])
+    .map(p => h('input', {placeholder: p, type: p === 'Password' ? 'password' : 'text'}));
+  const submit = () => {
+    const v = fields.map(f => f.value.trim());
+    if (v.some(x => !x)) return;
+    use(isXtream ? {name: v[0], user: v[1], pass: v[2], server: v[3].replace(/\/+$/, '')} : {name: v[0], m3u: v[1]});
+  };
+  screen(isXtream ? 'Xtream Codes' : 'Lista M3U', userList, h('div', {className: 'form'}, ...fields, btn('Aggiungi', submit)));
+}
+
+async function loadM3u() {
+  const items = [];
+  let info;
+  for (const raw of (await (account.free ? fetch(account.m3u).then(r => r.text()) : get(account.m3u))).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line.startsWith('#EXTINF')) info = {
+      name: line.replace(/^.*,(?=[^"]*$)/, ''),
+      cat: (line.match(/group-title="([^"]*)"/) || [])[1] || 'Altri',
+      img: (line.match(/tvg-logo="([^"]*)"/) || [])[1]
+    };
+    else if (info && line && line[0] !== '#') {
+      // Su HTTPS i flussi HTTP non partono; pagine web (YouTube, Twitch) non sono flussi
+      const playable = !(location.protocol === 'https:' && line.startsWith('http:')) && !/youtube\.com|youtu\.be|twitch\.tv/.test(line);
+      if (playable) items.push({...info, url: line, kind: 'live'});
+      info = null;
+    }
+  }
+  if (!items.length) throw new Error('Lista vuota o non valida');
+  m3u = items;
+}
+
+function home() {
+  stop();
+  const full = !account.m3u;
+  screen('TV Player', null,
+    h('div', {className: 'tiles'}, btn('Live TV', () => section('live')),
+      ...(full ? [btn('Film', () => section('vod')), btn('Serie', () => section('series'))] : [])),
+    h('div', {className: 'bar'},
+      btn('Preferiti', () => screen('Preferiti', home, grid(favs))),
+      btn('Cambia playlist', userList),
+      btn('Aggiorna', () => use(account)),
+      btn('Impostazioni', settings)),
+    h('p', {textContent: account.name + (account.expires ? ' · scade il ' + new Date(account.expires * 1000).toLocaleDateString('it-IT') : '')}));
+}
+
+function settings() {
+  const ts = read('format', 'm3u8') === 'ts';
+  screen('Impostazioni', home, h('div', {className: 'form'},
+    btn('Formato live Xtream: ' + (ts ? 'TS' : 'HLS'), () => { write('format', ts ? 'm3u8' : 'ts'); settings(); }),
+    btn('Cancella cronologia di ripresa', () => { resume = {}; write('resume', resume); }),
+    btn('Cancella preferiti', () => { favs = []; write('favs', favs); }),
+    btn('Rimuovi questa playlist', () => { users = users.filter(u => u.name !== account.name); if (!users.length) users = [FREE]; write('users', users); account = null; userList(); })));
+}
+
+const API = {
+  live: ['get_live_categories', 'get_live_streams'],
+  vod: ['get_vod_categories', 'get_vod_streams'],
+  series: ['get_series_categories', 'get_series']
+};
+function toItem(kind, s) {
+  const item = {kind, name: s.name, img: s.stream_icon || s.cover, id: s.stream_id || s.series_id};
+  if (kind === 'live') item.url = streamUrl('live', item.id, read('format', 'm3u8'));
+  if (kind === 'vod') item.url = streamUrl('movie', item.id, s.container_extension || 'mp4');
+  return item;
+}
+
+const hm = t => new Date(t).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
+const epgCache = new Map();
+function epg(item) {
+  if (account.m3u || !item.id) return Promise.resolve([]);
+  if (!epgCache.has(item.id)) epgCache.set(item.id, xt('get_short_epg', {stream_id: item.id, limit: 6}).then(d => d.epg_listings.map(p => (
+    {title: decode(p.title), text: decode(p.description || ''), start: p.start_timestamp * 1000, end: p.stop_timestamp * 1000}))).catch(() => []));
+  return epgCache.get(item.id);
+}
+
+async function panel(item, num) {
+  const set = (list) => {
+    const p = list.find(x => x.start <= Date.now() && x.end > Date.now());
+    $('chName').replaceChildren(item.name + ' · CH ' + num, h('i', {textContent: 'LIVE'}));
+    $('title').textContent = p ? p.title : item.name;
+    $('info').textContent = p ? p.text : 'Nessuna guida disponibile per questo canale.';
+    $('from').textContent = p ? hm(p.start) : '';
+    $('to').textContent = p ? hm(p.end) : '';
+    $('fill').style.width = p ? (Date.now() - p.start) / (p.end - p.start) * 100 + '%' : '0';
+  };
+  if (!$('chName')) return;
+  set([]);
+  const list = await epg(item);
+  if ($('chName') && document.activeElement.item === item) set(list);
+}
+
+async function fillRow(row) {
+  const from = Math.floor(Date.now() / 1800000) * 1800000, to = from + 7200000;
+  const list = (await epg(row.item)).filter(p => p.end > from && p.start < to);
+  if (!list.length) return;
+  let at = from;
+  const cells = [];
+  for (const p of list) {
+    const a = Math.max(p.start, from), b = Math.min(p.end, to);
+    if (b <= at) continue;
+    if (a > at) cells.push(h('em', {style: 'width:' + (a - at) / 72000 + '%'}));
+    cells.push(h('em', {textContent: p.title, style: 'width:' + (b - Math.max(a, at)) / 72000 + '%'}));
+    at = b;
+  }
+  row.lastChild.replaceChildren(...cells);
+}
+
+function channelRows(items) {
+  const seen = new IntersectionObserver(entries => entries.forEach(e => {
+    if (e.isIntersecting) { seen.unobserve(e.target); fillRow(e.target); }
+  }));
+  return items.map((item, i) => {
+    const row = btn('', () => {
+      if (playlist[pos] === item && $('player').className === 'mini') { $('player').className = 'on'; lastFocus = row; row.blur(); osd(item.name); }
+      else { play(items, i, true); }
+    }, 'ch-row');
+    const name = h('span', {});
+    if (item.img) name.append(h('img', {src: item.img, loading: 'lazy', alt: ''}));
+    name.append((favs.some(f => f.name === item.name) ? '★ ' : '') + item.name);
+    row.append(h('span', {className: 'num', textContent: 200 + i}), name, h('span', {className: 'epg'}, h('em', {textContent: 'In diretta', style: 'width:100%'})));
+    row.item = item;
+    row.onfocus = () => panel(item, 200 + i);
+    seen.observe(row);
+    return row;
+  });
+}
+
+async function liveGuide() {
+  screen('Live TV', home, h('p', {textContent: 'Carico…'}));
+  try {
+    const cats = account.m3u ? [...new Set(m3u.map(i => i.cat))].map(c => ({category_id: c, category_name: c})) : await xt(API.live[0]);
+    const search = h('input', {placeholder: 'Cerca canale'});
+    const channels = h('div', {className: 'channels'});
+    let items = [];
+    const draw = () => channels.replaceChildren(...channelRows(items.filter(i => i.name.toLowerCase().includes(search.value.toLowerCase())).slice(0, 300)));
+    search.oninput = draw;
+    const open = async c => {
+      items = account.m3u ? m3u.filter(i => i.cat === c.category_id)
+        : (await xt(API.live[1], {category_id: c.category_id})).map(s => toItem('live', s));
+      search.value = '';
+      draw();
+    };
+    const slot = n => h('span', {textContent: hm(Math.floor(Date.now() / 1800000) * 1800000 + n * 1800000)});
+    const preview = h('div', {className: 'preview', textContent: 'OK: anteprima · OK di nuovo: schermo intero'});
+    screen('Live TV', home, h('div', {className: 'live'},
+      h('div', {className: 'live-top'}, preview, h('div', {className: 'panel'},
+        h('div', {id: 'chName'}), h('div', {id: 'title'}), h('div', {id: 'info'}),
+        h('div', {className: 'progress'}, h('span', {id: 'from'}), h('div', {}, h('div', {id: 'fill'})), h('span', {id: 'to'})))),
+      h('div', {className: 'guide'},
+        h('div', {className: 'guide-head'}, search, h('span', {textContent: 'Canale'}), h('div', {className: 'times'}, slot(0), slot(1), slot(2), slot(3))),
+        h('div', {className: 'guide-body'}, h('div', {className: 'cats'}, ...cats.map(c => btn(c.category_name, () => open(c).catch(e => channels.textContent = e.message)))), channels))));
+    const r = preview.getBoundingClientRect();
+    for (const [k, v] of Object.entries({t: r.top, l: r.left, w: r.width, h: r.height})) $('player').style.setProperty('--' + k, v + 'px');
+    if (cats.length) await open(cats[0]);
+    const first = channels.querySelector('button');
+    if (first) first.focus();
+  } catch (e) { fail(e, home); }
+}
+
+async function section(kind) {
+  if (kind === 'live') return liveGuide();
+  const title = {live: 'Live TV', vod: 'Film', series: 'Serie'}[kind], live = kind === 'live';
+  screen(title, home, h('p', {textContent: 'Carico…'}));
+  try {
+    const cats = account.m3u ? [...new Set(m3u.map(i => i.cat))].map(c => ({category_id: c, category_name: c})) : await xt(API[kind][0]);
+    const box = h('div', {className: live ? 'list' : ''});
+    const search = h('input', {placeholder: 'Cerca'});
+    let items = [];
+    const draw = () => {
+      const found = items.filter(i => i.name.toLowerCase().includes(search.value.toLowerCase())).slice(0, 300);
+      box.replaceChildren(live ? channelList(found) : grid(found));
+    };
+    search.oninput = draw;
+    const open = async c => {
+      items = account.m3u ? m3u.filter(i => i.cat === c.category_id)
+        : (await xt(API[kind][1], {category_id: c.category_id})).map(s => toItem(kind, s));
+      search.value = '';
+      draw();
+    };
+    const side = h('div', {className: 'list'}, search, ...cats.map(c => {
+      const count = account.m3u ? ' (' + m3u.filter(i => i.cat === c.category_id).length + ')' : '';
+      return btn(c.category_name + count, () => open(c).catch(e => box.textContent = e.message));
+    }));
+    screen(title, home, h('div', {className: 'cols' + (live ? ' live' : '')}, side, box, ...(live ? [h('div', {}, h('p', {id: 'info', textContent: 'Premi OK su un canale per l’anteprima, di nuovo OK per lo schermo intero.'}))] : [])));
+    if (cats.length) await open(cats[0]);
+  } catch (e) { fail(e, home); }
+}
+
+const channelList = items => h('div', {}, ...items.map((item, i) => {
+  const b = btn('', () => {
+    if (playlist[pos] === item && $('player').classList.contains('mini')) { $('player').className = 'on'; lastFocus = b; b.blur(); osd(item.name); }
+    else play(items, i, true);
+  });
+  if (item.img) b.append(h('img', {src: item.img, loading: 'lazy', alt: ''}));
+  b.append((favs.some(f => f.name === item.name) ? '★ ' : '') + item.name);
+  b.item = item;
+  return b;
+}));
+
+function grid(items) {
+  return h('div', {className: 'grid'}, ...items.map((item, i) => {
+    const b = btn('', () => item.kind === 'live' ? play(items, i) : item.episode ? play(items, i) : detail(item), 'item');
+    if (item.img) b.append(h('img', {src: item.img, loading: 'lazy', alt: ''}));
+    b.append((favs.some(f => f.name === item.name) ? '★ ' : '') + item.name);
+    b.item = item;
+    return b;
+  }));
+}
+
+async function detail(item) {
+  const previous = [...$('app').childNodes], previousBack = back, focused = document.activeElement;
+  const restore = () => { $('app').replaceChildren(...previous); back = previousBack; focused.focus(); };
+  screen(item.name, restore, h('p', {textContent: 'Carico…'}));
+  try {
+    const series = item.kind === 'series';
+    const data = await xt(series ? 'get_series_info' : 'get_vod_info', series ? {series_id: item.id} : {vod_id: item.id});
+    const i = data.info || {};
+    const body = h('div', {},
+      h('p', {textContent: [i.genre, i.releasedate || i.releaseDate, i.rating && '★ ' + i.rating, i.duration].filter(Boolean).join(' · ')}),
+      h('p', {textContent: i.plot || 'Nessuna descrizione'}));
+    const fav = btn('★ Preferito', () => toggleFav({item, lastChild: {}}));
+    if (series) {
+      const box = h('div', {});
+      const showSeason = n => box.replaceChildren(grid(data.episodes[n].map(e => ({kind: 'vod', episode: true,
+        name: 'E' + e.episode_num + ' · ' + e.title, url: streamUrl('series', e.id, e.container_extension || 'mp4')}))));
+      const seasons = Object.keys(data.episodes || {});
+      body.append(fav, h('p', {}, ...seasons.map(n => btn('Stagione ' + n, () => showSeason(n)))), box);
+      if (seasons.length) showSeason(seasons[0]);
+    } else body.append(btn(resume[item.url] ? '▶ Riprendi' : '▶ Guarda', () => play([item], 0)), ' ', fav);
+    screen(item.name, restore, h('div', {className: 'detail'}, h('img', {src: item.img || '', alt: ''}), body));
+    const first = body.querySelector('button');
+    if (first) first.focus();
+  } catch (e) { fail(e, restore); }
+}
+
+const osd = text => { clearTimeout(timer); $('osd').textContent = text; timer = setTimeout(() => $('osd').textContent = '', 6000); };
+const guide = text => osd(text);
+const decode = s => new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0)));
+
+async function play(items, i, mini) {
+  if (!$('player').classList.contains('on')) lastFocus = document.activeElement;
+  playlist = items; pos = i;
+  const item = items[i], video = $('v');
+  if (hls) { hls.destroy(); hls = null; }
+  $('player').className = mini ? 'mini' : 'on';
+  if (!mini) document.activeElement.blur();
+  osd(item.name);
+  if (/\.m3u8/i.test(item.url) && !video.canPlayType('application/vnd.apple.mpegurl') && window.Hls && Hls.isSupported()) {
+    hls = new Hls();
+    hls.on(Hls.Events.ERROR, (e, d) => { if (d.fatal) osd('Canale non riproducibile: ' + d.details); });
+    hls.loadSource(item.url);
+    hls.attachMedia(video);
+  } else video.src = item.url;
+  video.onloadedmetadata = () => { if (item.kind === 'vod' && resume[item.url]) video.currentTime = resume[item.url]; };
+  video.onerror = () => osd('Formato o flusso non supportato');
+  video.play().catch(() => {});
+  if (item.kind === 'live' && item.id && !account.m3u) {
+    try {
+      const epg = await xt('get_short_epg', {stream_id: item.id, limit: 2});
+      if (playlist[pos] === item) guide([item.name, ...epg.epg_listings.map((p, n) => (n ? 'Dopo: ' : 'Ora: ') + decode(p.title))].join('\n'));
+    } catch (e) {}
+  }
+}
+
+function stop() {
+  const video = $('v'), item = playlist[pos];
+  if (!item || !$('player').className) return;
+  if (item.kind === 'vod' && video.currentTime > 30) { resume[item.url] = video.currentTime; write('resume', resume); }
+  if (hls) { hls.destroy(); hls = null; }
+  video.onerror = null;
+  video.removeAttribute('src');
+  video.load();
+  $('player').className = '';
+  playlist = [];
+  if (lastFocus && lastFocus.isConnected) lastFocus.focus();
+}
+
+function toggleFav(b) {
+  if (!b || !b.item) return;
+  const i = favs.findIndex(f => f.name === b.item.name);
+  i < 0 ? favs.push(b.item) : favs.splice(i, 1);
+  write('favs', favs);
+  (b.classList.contains('ch-row') ? b.children[1] : b).lastChild.textContent = (i < 0 ? '★ ' : '') + b.item.name;
+  osd('');
+}
+
+// Sposta il focus sull'elemento più vicino nella direzione della freccia
+function move(k) {
+  const a = document.activeElement;
+  const all = [...$('app').querySelectorAll('button, input')];
+  if (!all.includes(a)) return all[0] && all[0].focus();
+  const center = e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const [x, y] = center(a), axis = k === 37 || k === 39 ? 0 : 1, sign = k < 39 ? -1 : 1;
+  let best, score = Infinity;
+  for (const e of all) {
+    const c = center(e), d = [c[0] - x, c[1] - y];
+    const main = d[axis] * sign, cost = main + 3 * Math.abs(d[1 - axis]);
+    if (e !== a && main > 5 && cost < score) { best = e; score = cost; }
+  }
+  if (best) { best.focus(); best.scrollIntoView({block: 'nearest'}); }
+}
+
+document.addEventListener('keydown', e => {
+  const k = e.keyCode, typing = document.activeElement.tagName === 'INPUT';
+  const isBack = k === 27 || k === 461 || (k === 8 && !(typing && document.activeElement.value));
+  if ($('player').classList.contains('on')) {
+    e.preventDefault();
+    const v = $('v'), live = playlist[pos].kind === 'live';
+    if (isBack || k === 413) {
+      if (live && $('info')) { $('player').className = 'mini'; lastFocus.focus(); } else stop();
+    }
+    else if (k === 13 || k === 179) v.paused ? v.play() : v.pause();
+    else if (live && (k === 38 || k === 40)) play(playlist, (pos + (k === 38 ? 1 : -1) + playlist.length) % playlist.length);
+    else if (!live && (k === 37 || k === 39)) v.currentTime += k === 39 ? 30 : -30;
+  } else if (isBack) { e.preventDefault(); stop(); if (back) back(); }
+  else if (k >= 37 && k <= 40) {
+    if (typing && (k === 37 || k === 39)) return;
+    e.preventDefault();
+    move(k);
+  } else if (k === 403 || (k === 70 && !typing)) toggleFav(document.activeElement);
+});
+
+// Effetti rétro: disturbo e numero canale al cambio, testo scorrevole
+const zap = h('div', {id: 'zap'}), chnum = h('div', {id: 'chnum'});
+$('player').append(zap, chnum);
+document.body.append(h('div', {id: 'crt'}), h('div', {id: 'ticker'}, h('span', {textContent:
+  '★ BENVENUTI SU TV PLAYER ★ OK: anteprima, OK di nuovo: schermo intero ★ Su e giù: cambia canale ★ Tasto rosso: preferiti ★'})));
+let chTimer;
+$('v').addEventListener('loadstart', () => {
+  zap.classList.remove('on'); void zap.offsetWidth; zap.classList.add('on');
+  chnum.textContent = playlist[pos] && playlist[pos].kind === 'live' ? 'CH ' + (200 + pos) : '▶ PLAY';
+  clearTimeout(chTimer);
+  chTimer = setTimeout(() => chnum.textContent = '', 3000);
+});
+use(account && account.name ? account : {...FREE});
+</script>
+</body>
+</html>
